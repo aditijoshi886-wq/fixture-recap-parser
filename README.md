@@ -94,7 +94,7 @@ python3 evals/run_eval.py --predictions out/ai-v1
 
 How the parser keeps errors visible:
 
-- **One forced tool call.** The model has to answer through a tool whose schema is built from the export schema, so every response parses into the 16 fields.
+- **One tool call.** The model answers through a tool whose schema is built from the export schema, so every response parses into the 16 fields. Current models reject a *forced* tool call, so the tool is offered with `tool_choice: auto` and the request asks for it explicitly; a reply without the tool call counts as a failed recap. If every recap fails, `parser/run.py` exits with an error, so the workflow stops before scoring or committing a report.
 - **Source words for every value.** Code checks that those words really appear in the recap. A value with invented or missing source words is marked low confidence.
 - **Contradictions come back empty.** The prompt tells the model to return null and low confidence when a term is stated two different ways.
 - **Rules have the last word.** Laycan order and window, IMO check digit, Worldscale range, freight currency, demurrage and cargo-quantity ranges are all checked in code. Any failure flags the field, whatever confidence the model gave.
@@ -102,7 +102,7 @@ How the parser keeps errors visible:
 ## Roadmap
 
 1. **Week 1 (done):** schema, 40-recap eval set, eval harness, rules baseline.
-2. **Week 2 (built, awaiting first run):** AI extraction with a forced tool call and source snippets, plus the validation rules. First AI eval run.
+2. **Week 2 (built, awaiting first run):** AI extraction with a single tool call and source snippets, plus the validation rules. First AI eval run.
 3. **Week 3 (first version live):** hosted review page: paste, review flagged fields, export JSON. Tune the prompt against the eval set.
 4. **Week 4:** demo video, write-up, and real-world format samples.
 
