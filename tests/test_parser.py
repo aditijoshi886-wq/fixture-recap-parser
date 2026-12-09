@@ -60,11 +60,13 @@ def test_prompt_lists_canonical_ports():
     assert "{canonical_ports}" not in p and "UKC-MED" in p
 
 
-def test_extract_forces_the_tool_and_parses_it():
+def test_extract_asks_for_the_tool_and_parses_it():
     client = FakeClient(_answer())
     pred = extract(RECAP, client, model="test-model", version="v1")
     call = client.calls[0]
-    assert call["tool_choice"] == {"type": "tool", "name": "record_fixture"}
+    # Forced tool_choice is rejected by current models; it must stay "auto".
+    assert call["tool_choice"]["type"] == "auto"
+    assert "record_fixture" in call["messages"][0]["content"]
     assert call["model"] == "test-model"
     assert pred["fields"]["vessel_name"]["value"] == EXPECTED["vessel_name"]
     assert pred["prompt_version"] == "v1"
@@ -102,6 +104,18 @@ def test_imo_check_digit():
 def test_ws_out_of_range_is_flagged():
     pred = extract(RECAP, FakeClient(_answer({"freight": {"value": {"basis": "WS", "value": 1400, "currency": None}}})))
     assert "freight" in validate(pred["fields"], RECAP)
+
+
+def test_reply_without_tool_call_raises():
+    client = FakeClient(_answer())
+    client.create = lambda **kw: SimpleNamespace(content=[SimpleNamespace(type="text", text="hi")],
+                                                 usage=SimpleNamespace(input_tokens=1, output_tokens=1))
+    try:
+        extract(RECAP, client)
+    except RuntimeError as e:
+        assert "record_fixture" in str(e)
+    else:
+        raise AssertionError("expected RuntimeError")
 
 
 def test_recap_over_limit_is_refused():

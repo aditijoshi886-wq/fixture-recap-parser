@@ -1,8 +1,11 @@
 """AI extraction: one recap in, one prediction out.
 
-The model is forced to answer through a single tool whose input schema is built
-from schema/fixture.schema.json, so every response parses and every field
-carries a value, a confidence level and the source words it came from.
+The model answers through a single tool whose input schema is built from
+schema/fixture.schema.json, so every field carries a value, a confidence level
+and the source words it came from. Current models (Sonnet 5.5, Opus 5.5) reject
+a forced tool_choice, so the tool is offered with tool_choice "auto" and the
+request tells the model to call it once; a reply without the tool call raises,
+so it counts as a failed recap instead of a silent empty answer.
 """
 
 import copy
@@ -78,8 +81,10 @@ def extract(recap, client, model=DEFAULT_MODEL, version=PROMPT_VERSION):
         max_tokens=4000,
         system=system_prompt(version),
         tools=[tool],
-        tool_choice={"type": "tool", "name": TOOL_NAME},
-        messages=[{"role": "user", "content": f"<recap>\n{recap}\n</recap>"}],
+        # Forced tool_choice ("tool"/"any") returns a 400 on current models.
+        tool_choice={"type": "auto", "disable_parallel_tool_use": True},
+        messages=[{"role": "user", "content": f"<recap>\n{recap}\n</recap>\n\n"
+                   f"Record this fixture with one call to the {TOOL_NAME} tool. Do not answer in text."}],
     )
     block = next((b for b in resp.content if getattr(b, "type", None) == "tool_use"), None)
     if block is None:

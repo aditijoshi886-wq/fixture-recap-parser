@@ -36,6 +36,7 @@ def main():
     os.makedirs(args.dst, exist_ok=True)
     paths = sorted(glob.glob(os.path.join(args.src, "*.txt")))
     tokens_in = tokens_out = 0
+    failed = []
     started = time.time()
     for i, path in enumerate(paths, 1):
         rid = os.path.splitext(os.path.basename(path))[0]
@@ -45,6 +46,7 @@ def main():
             pred = extract(recap, client, model=args.model, version=args.prompt)
         except Exception as e:  # one bad call should not sink the whole run
             print(f"[{i}/{len(paths)}] {rid}: FAILED {type(e).__name__}: {e}")
+            failed.append(rid)
             continue
         flagged = validate(pred["fields"], recap)
         pred.update({"recap_id": rid, "seconds": round(time.time() - t0, 2)})
@@ -54,6 +56,12 @@ def main():
             json.dump(pred, f, indent=2)
         print(f"[{i}/{len(paths)}] {rid}: {pred['seconds']}s, flagged {len(flagged)}: {', '.join(flagged) or '-'}")
     print(f"done in {time.time() - started:.0f}s · {tokens_in:,} input tokens · {tokens_out:,} output tokens")
+    if failed:
+        print(f"{len(failed)} of {len(paths)} recaps failed: {', '.join(failed)}")
+    # With no predictions at all, the scorer would report 0% as if the parser had answered.
+    # Stop here so the workflow fails and no report is committed.
+    if not paths or len(failed) == len(paths):
+        sys.exit(f"Every recap failed ({len(failed)} of {len(paths)}); not scoring this run. See the errors above.")
 
 
 if __name__ == "__main__":
